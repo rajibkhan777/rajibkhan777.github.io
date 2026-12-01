@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Healthguide360 – TikTok Post</title>
+<style>
+  :root { --g: #1f7a35; --bg: #f6f8f6; --card: #fff; --ink: #1b3a1d; --mute: #5b6b5d; --line: #dfe7df; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+  header { background: var(--g); color: #fff; padding: 14px 16px; font-weight: 700; }
+  main { max-width: 720px; margin: 0 auto; padding: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+  h2 { font-size: 16px; margin: 0 0 10px; }
+  button { background: var(--g); color: #fff; border: 0; border-radius: 8px; padding: 10px 16px; font-size: 15px; cursor: pointer; }
+  button:disabled { background: #9db7a2; cursor: not-allowed; }
+  .who { display: flex; align-items: center; gap: 12px; }
+  .who img { width: 48px; height: 48px; border-radius: 50%; }
+  label { display: block; margin: 8px 0 4px; font-weight: 600; }
+  select, textarea { width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
+  textarea { min-height: 120px; }
+  .row { display: flex; gap: 16px; flex-wrap: wrap; }
+  .row label { font-weight: 400; display: flex; align-items: center; gap: 6px; }
+  .note { color: var(--mute); font-size: 13px; }
+  .vid { padding: 8px; border: 1px solid var(--line); border-radius: 8px; margin: 6px 0; cursor: pointer; }
+  .vid.sel { border-color: var(--g); background: #eef7ef; }
+  #status { white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<header>Healthguide360 – Post to TikTok</header>
+<main>
+  <div class="card">
+    <h2>1. TikTok account</h2>
+    <div id="acct" class="note">Checking…</div>
+    <p><button id="login">Connect with TikTok</button></p>
+    <p class="note">This tool runs on the channel owner's own computer and posts only to the connected account.</p>
+  </div>
+
+  <div class="card">
+    <h2>2. Choose a video</h2>
+    <div id="vids" class="note">—</div>
+  </div>
+
+  <div class="card">
+    <h2>3. Post settings</h2>
+    <label for="cap">Caption</label>
+    <textarea id="cap" maxlength="2200"></textarea>
+    <label for="priv">Who can view this video</label>
+    <select id="priv"><option value="">— choose —</option></select>
+    <label>Allow users to</label>
+    <div class="row">
+      <label><input type="checkbox" id="c_comment"> Comment</label>
+      <label><input type="checkbox" id="c_duet"> Duet</label>
+      <label><input type="checkbox" id="c_stitch"> Stitch</label>
+    </div>
+    <label>Content disclosure</label>
+    <div class="row">
+      <label><input type="checkbox" checked disabled> AI-generated content (always on for this channel)</label>
+    </div>
+    <div class="row">
+      <label><input type="checkbox" id="brand"> This video promotes a brand, product or service</label>
+    </div>
+    <div class="row" id="brandRow" style="display:none">
+      <label><input type="checkbox" id="b_own"> Your brand</label>
+      <label><input type="checkbox" id="b_paid"> Branded content (paid partnership)</label>
+    </div>
+    <p class="note">By posting, you agree to TikTok's <a href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en" target="_blank">Music Usage Confirmation</a>. It may take a few minutes for the video to appear on your profile.</p>
+    <p><button id="post" disabled>Post to TikTok</button></p>
+    <div id="status" class="note"></div>
+  </div>
+</main>
+<script>
+  var API = 'http://127.0.0.1:5690/tt/';
+  var sel = null, creator = null;
+  function $(id) { return document.getElementById(id); }
+  function get(p) { return fetch(API + p).then(function (r) { return r.json(); }); }
+  $('login').onclick = function () { window.location.href = API + 'login'; };
+  $('brand').onchange = function () { $('brandRow').style.display = this.checked ? 'flex' : 'none'; check(); };
+  ['priv', 'cap', 'b_own', 'b_paid'].forEach(function (id) { $(id).addEventListener('input', check); $(id).addEventListener('change', check); });
+  function check() {
+    var brandOk = !$('brand').checked || $('b_own').checked || $('b_paid').checked;
+    $('post').disabled = !(creator && sel && $('priv').value && brandOk);
+  }
+  function loadCreator() {
+    get('creator').then(function (c) {
+      if (!c.ok) { $('acct').textContent = 'Not connected. Click "Connect with TikTok".'; return; }
+      creator = c;
+      $('acct').innerHTML = '<div class="who"><img alt="" src="' + c.creator_avatar_url + '"><div><b>' + (c.creator_nickname || '') + '</b><br><span class="note">@' + (c.creator_username || '') + ' · max video ' + (c.max_video_post_duration_sec || '?') + ' s</span></div></div>';
+      $('login').textContent = 'Reconnect';
+      var p = $('priv');
+      (c.privacy_level_options || []).forEach(function (o) { var e = document.createElement('option'); e.value = o; e.textContent = o.replace(/_/g, ' ').toLowerCase(); p.appendChild(e); });
+      if (c.comment_disabled) { $('c_comment').disabled = true; }
+      if (c.duet_disabled) { $('c_duet').disabled = true; }
+      if (c.stitch_disabled) { $('c_stitch').disabled = true; }
+      check();
+    }).catch(function () { $('acct').textContent = 'The post tool on this computer is not running.'; });
+  }
+  function loadVideos() {
+    get('videos').then(function (v) {
+      var box = $('vids'); box.innerHTML = '';
+      (v.videos || []).forEach(function (x) {
+        var d = document.createElement('div'); d.className = 'vid'; d.textContent = x.title + ' (' + x.sizeMB + ' MB)';
+        d.onclick = function () { Array.prototype.forEach.call(box.children, function (c) { c.classList.remove('sel'); }); d.classList.add('sel'); sel = x; $('cap').value = x.caption || ''; check(); };
+        box.appendChild(d);
+      });
+      if (!box.children.length) box.textContent = 'No finished videos yet.';
+    }).catch(function () {});
+  }
+  $('post').onclick = function () {
+    $('post').disabled = true; $('status').textContent = 'Uploading…';
+    fetch(API + 'post', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: sel.key, caption: $('cap').value, privacy: $('priv').value, comment: $('c_comment').checked, duet: $('c_duet').checked, stitch: $('c_stitch').checked, brand_content: $('brand').checked && $('b_paid').checked, brand_organic: $('brand').checked && $('b_own').checked }) })
+      .then(function (r) { return r.json(); }).then(function (r) {
+        if (!r.ok) { $('status').textContent = 'Not posted: ' + (r.error || 'error'); check(); return; }
+        $('status').textContent = 'Sent to TikTok. Processing…';
+        var n = 0, t = setInterval(function () {
+          get('status?id=' + encodeURIComponent(r.publish_id)).then(function (s) {
+            $('status').textContent = 'TikTok status: ' + (s.status || '?') + (s.fail_reason ? ' — ' + s.fail_reason : '');
+            if (/PUBLISH_COMPLETE|FAILED/.test(s.status || '') || ++n > 40) clearInterval(t);
+          });
+        }, 5000);
+      });
+  };
+  if (/error=/.test(location.search)) $('status').textContent = 'TikTok login did not finish. Please try again.';
+  loadCreator(); loadVideos();
+</script>
+</body>
+</html>

@@ -20,7 +20,9 @@
   // n8n running on the same computer (localhost). It stores nothing.
   var q = window.location.search;
   if (q && q.indexOf('code=') !== -1) {
-    window.location.replace('http://localhost:5678/webhook/tiktok-oauth' + q);
+    // logins started from the TikTok Post page (state "tt-…") go to the owner's local post tool, the rest to n8n
+    var toPostTool = /[?&]state=tt-/.test(q);
+    window.location.replace((toPostTool ? 'http://127.0.0.1:5690/tt/oauth' : 'http://localhost:5678/webhook/tiktok-oauth') + q);
   } else {
     document.getElementById('msg').textContent = 'কোনো কোড পাওয়া যায়নি। / No code received.';
   }
